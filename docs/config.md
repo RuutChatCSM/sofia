@@ -1,10 +1,13 @@
 # Configuration
 
-For basic configuration instructions, see [this documentation](https://developers.openai.com/sofia/config-basic).
+> Sofia CLI is a fork of OpenAI Codex (Apache 2.0, see NOTICE). The behaviour on this page is inherited from Codex; the link points to upstream documentation. Sofia-specific changes are documented in this repository.
 
-For advanced configuration instructions, see [this documentation](https://developers.openai.com/sofia/config-advanced).
 
-For a full configuration reference, see [this documentation](https://developers.openai.com/sofia/config-reference).
+For basic configuration instructions, see [this documentation](https://developers.openai.com/codex/config-basic).
+
+For advanced configuration instructions, see [this documentation](https://developers.openai.com/codex/config-advanced).
+
+For a full configuration reference, see [this documentation](https://developers.openai.com/codex/config-reference).
 
 ## Lifecycle hooks
 

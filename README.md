@@ -9,6 +9,15 @@ Install or update the CLI:
 
 ---
 
+## About this fork
+
+Sofia CLI is a hard fork of [OpenAI Codex](https://github.com/openai/codex), Apache 2.0. OpenAI is credited in
+[NOTICE](NOTICE), the licence is inherited, and we stopped tracking upstream in September 2026.
+
+Everything inherited from Codex behaves as Codex documents it, so the per-page docs in [docs/](docs) link to
+upstream reference material and add Sofia's own changes on top. The additions we maintain here are the storage
+and engine changes in the changelog, plus the parts that connect to Sofia's shared capability layer.
+
 ## Quickstart
 
 ### Installing and running Sofia CLI
