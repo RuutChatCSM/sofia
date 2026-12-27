@@ -1231,6 +1231,7 @@ async fn environment_count_controls_environment_backed_tools() {
         "write_stdin",
         "apply_patch",
         "view_image",
+        "present",
         "request_permissions",
     ]);
     no_environment.assert_registered_lacks(&[
@@ -1238,6 +1239,7 @@ async fn environment_count_controls_environment_backed_tools() {
         "write_stdin",
         "apply_patch",
         "view_image",
+        "present",
         "request_permissions",
     ]);
     assert!(!no_environment.has_terminal_controls);
@@ -1256,6 +1258,7 @@ async fn environment_count_controls_environment_backed_tools() {
         "exec_command",
         "apply_patch",
         "view_image",
+        "present",
         "request_permissions",
     ]);
     assert!(multiple_environments.has_terminal_controls);
@@ -1302,7 +1305,7 @@ async fn environment_tools_follow_the_step_context() {
         &Default::default(),
     ));
 
-    plan.assert_visible_contains(&["exec_command", "apply_patch", "view_image"]);
+    plan.assert_visible_contains(&["exec_command", "apply_patch", "view_image", "present"]);
 }
 
 #[tokio::test]
