@@ -391,4 +391,3 @@ fn assert_only_legacy_companion(events: &async_channel::Receiver<Event>) {
         );
     }
 }
-
