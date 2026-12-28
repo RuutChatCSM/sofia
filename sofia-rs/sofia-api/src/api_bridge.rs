@@ -168,6 +168,20 @@ pub fn map_api_error(err: ApiError) -> CodexErr {
                         }
                     }
 
+                    let response = UnexpectedResponseError {
+                        status,
+                        body: body_text,
+                        user_message: None,
+                        url,
+                        cf_ray: None,
+                        request_id: extract_request_id(headers.as_ref()),
+                        identity_authorization_error: None,
+                        identity_error_code: None,
+                    };
+                    if response.is_payment_refusal() {
+                        return CodexErr::UnexpectedStatus(response);
+                    }
+
                     CodexErr::RetryLimit(RetryLimitReachedError {
                         status,
                         request_id: extract_request_tracking_id(headers.as_ref()),

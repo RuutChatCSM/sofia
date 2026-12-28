@@ -570,3 +570,65 @@ fn map_api_error_keeps_unrelated_invalid_requests_out_of_context_recovery() {
         ));
     }
 }
+
+fn http_error(status: http::StatusCode, body: serde_json::Value) -> CodexErr {
+    map_api_error(ApiError::Transport(TransportError::Http {
+        status,
+        url: Some("https://provider.test/v1/responses".to_string()),
+        headers: None,
+        body: Some(body.to_string()),
+    }))
+}
+
+#[test]
+fn payment_refusals_are_final_and_keep_the_reason() {
+    for (status, body, reason) in [
+        (
+            http::StatusCode::PAYMENT_REQUIRED,
+            serde_json::json!({"error": {"type": "insufficient_balance", "message": "Insufficient Sofia balance"}}),
+            "Insufficient Sofia balance",
+        ),
+        (
+            http::StatusCode::TOO_MANY_REQUESTS,
+            serde_json::json!({"error": {"type": "spend_limit_exceeded", "message": "Daily spend limit reached"}}),
+            "Daily spend limit reached",
+        ),
+        (
+            http::StatusCode::TOO_MANY_REQUESTS,
+            serde_json::json!({"error": {"code": "insufficient_quota", "message": "Check your billing details."}}),
+            "Check your billing details.",
+        ),
+    ] {
+        let err = http_error(status, body);
+        assert_eq!(
+            (
+                err.is_retryable(),
+                err.to_codex_protocol_error(),
+                err.to_string(),
+            ),
+            (
+                false,
+                CodexErrorInfo::UsageLimitExceeded,
+                format!(
+                    "unexpected status {status}: {reason}, url: https://provider.test/v1/responses"
+                ),
+            )
+        );
+    }
+}
+
+#[test]
+fn ordinary_rate_limits_are_not_payment_refusals() {
+    let err = http_error(
+        http::StatusCode::TOO_MANY_REQUESTS,
+        serde_json::json!({"error": {"type": "rate_limit_exceeded", "message": "Slow down"}}),
+    );
+    assert!(matches!(err.details(), CodexErrorDetails::RetryLimit(_)));
+}
+
+#[test]
+fn rejected_credentials_are_final_but_other_statuses_still_retry() {
+    let body = serde_json::json!({"error": {"message": "nope"}});
+    assert!(!http_error(http::StatusCode::UNAUTHORIZED, body.clone()).is_retryable());
+    assert!(http_error(http::StatusCode::BAD_GATEWAY, body).is_retryable());
+}
