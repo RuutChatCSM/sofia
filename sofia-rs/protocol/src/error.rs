@@ -398,7 +398,6 @@ impl CodexErr {
             | CodexErrorDetails::RateLimitExceeded(_)
             | CodexErrorDetails::Timeout
             | CodexErrorDetails::RequestTimeout
-            | CodexErrorDetails::UnexpectedStatus(_)
             | CodexErrorDetails::ResponseStreamFailed(_)
             | CodexErrorDetails::ConnectionFailed(_)
             | CodexErrorDetails::InternalServerError
@@ -406,6 +405,7 @@ impl CodexErr {
             | CodexErrorDetails::Io(_)
             | CodexErrorDetails::Json(_)
             | CodexErrorDetails::TokioJoin(_) => true,
+            CodexErrorDetails::UnexpectedStatus(response) => !response.needs_user_action(),
             #[cfg(target_os = "linux")]
             CodexErrorDetails::LandlockRuleset(_) | CodexErrorDetails::LandlockPathFd(_) => false,
         }
@@ -436,6 +436,9 @@ impl CodexErr {
             CodexErrorDetails::UsageLimitReached(_)
             | CodexErrorDetails::QuotaExceeded
             | CodexErrorDetails::UsageNotIncluded => CodexErrorInfo::UsageLimitExceeded,
+            CodexErrorDetails::UnexpectedStatus(response) if response.is_payment_refusal() => {
+                CodexErrorInfo::UsageLimitExceeded
+            }
             CodexErrorDetails::ServerOverloaded => CodexErrorInfo::ServerOverloaded,
             CodexErrorDetails::CyberPolicy { .. } => CodexErrorInfo::CyberPolicy,
             CodexErrorDetails::MisalignmentPolicyViolation { .. } => {
@@ -540,6 +543,43 @@ pub struct UnexpectedResponseError {
 const UNEXPECTED_RESPONSE_BODY_MAX_BYTES: usize = 1000;
 
 impl UnexpectedResponseError {
+    /// The provider refused because of money: no credit left, or a spending
+    /// limit was reached. A 429 counts only when its body says so, because the
+    /// status is otherwise ordinary rate limiting. Providers put the reason in
+    /// either `code` or `type`.
+    pub fn is_payment_refusal(&self) -> bool {
+        if self.status == StatusCode::PAYMENT_REQUIRED {
+            return true;
+        }
+        if self.status != StatusCode::TOO_MANY_REQUESTS {
+            return false;
+        }
+        let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&self.body) else {
+            return false;
+        };
+        ["code", "type"].iter().any(|key| {
+            matches!(
+                parsed
+                    .get("error")
+                    .and_then(|error| error.get(key))
+                    .and_then(serde_json::Value::as_str),
+                Some(
+                    "insufficient_quota"
+                        | "insufficient_balance"
+                        | "billing_hard_limit_reached"
+                        | "spend_limit_exceeded"
+                )
+            )
+        })
+    }
+
+    /// Sending the same request again cannot succeed until the user acts.
+    /// Credential refresh has already been attempted by the time a 401 is
+    /// surfaced as an error.
+    fn needs_user_action(&self) -> bool {
+        self.is_payment_refusal() || self.status == StatusCode::UNAUTHORIZED
+    }
+
     fn display_body(&self) -> String {
         if let Some(message) = self.extract_error_message() {
             return message;
